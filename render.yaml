@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: av-sync-platform
+    runtime: python
+    rootDir: av-sync-platform
+    plan: free
+    buildCommand: pip install -r requirements-deploy.txt
+    startCommand: python make_demo.py && gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 240
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: AVSYNC_TRUST_PROXY
+        value: "1"
+      - key: AVSYNC_HTTPS
+        value: "1"
+      - key: AVSYNC_SECRET_KEY
+        generateValue: true

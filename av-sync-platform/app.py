@@ -13,17 +13,23 @@ from pathlib import Path
 
 from flask import Flask, abort, jsonify, request, send_file, send_from_directory, session
 import imageio_ffmpeg
+from werkzeug.middleware.proxy_fix import ProxyFix
 from analysis_tools import detect_candidates, interval_report
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get('AVSYNC_DATA', ROOT / 'data'))
 DATA.mkdir(parents=True, exist_ok=True)
 app = Flask(__name__, static_folder='static')
+if os.environ.get('AVSYNC_TRUST_PROXY') == '1':
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 keyfile = DATA / 'secret'
 if not keyfile.exists():
     keyfile.write_text(secrets.token_hex(32))
 app.secret_key = keyfile.read_text()
 app.config.update(MAX_CONTENT_LENGTH=200 * 1024 * 1024, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax')
+app.config['SESSION_COOKIE_SECURE'] = os.environ.get('AVSYNC_HTTPS') == '1'
+if os.environ.get('AVSYNC_SECRET_KEY'):
+    app.secret_key = os.environ['AVSYNC_SECRET_KEY']
 render_lock = threading.Lock()
 
 @contextmanager
@@ -88,6 +94,10 @@ def timeout(e):
 @app.get('/')
 def index():
     return send_from_directory(app.static_folder, 'index.html')
+
+@app.get('/health')
+def health():
+    return jsonify(status='ok')
 
 @app.get('/api/videos')
 def listing():
